@@ -1,5 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const count = 20; // 雪花数量（15~25最舒服）
+  // 飘雪仅保留在桌面首页，文章和移动端不加载装饰动画。
+  if (!document.querySelector('#page-header.full_page') ||
+      window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 768px)').matches) return;
+  const count = 8;
   const snowChars = ["❄", "❅", "❆"];
 
   for (let i = 0; i < count; i++) {

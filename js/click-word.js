@@ -1,4 +1,6 @@
 document.addEventListener("DOMContentLoaded", function () {
+  if (!document.querySelector('#page-header.full_page') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const words = [
     "嘿~", "嗖~", "啪~", "biu~", "哒~"
   ];
@@ -15,6 +17,8 @@ document.addEventListener("DOMContentLoaded", function () {
   ];
 
   document.addEventListener("click", function (e) {
+    // 保留首页留白处的小互动，不覆盖导航、文章和操作控件。
+    if (e.target.closest('a, button, input, textarea, select, label, #nav, #recent-posts, #aside-content')) return;
     const word = document.createElement("span");
     const text = words[Math.floor(Math.random() * words.length)];
     const color = colors[Math.floor(Math.random() * colors.length)];
