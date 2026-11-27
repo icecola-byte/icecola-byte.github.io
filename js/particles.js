@@ -28,7 +28,9 @@
         y: Math.random() * height,
         vx: (Math.random() - 0.5) * 0.16,
         vy: (Math.random() - 0.5) * 0.16,
-        radius: 0.8 + Math.random() * 1.25
+        radius: 0.8 + Math.random() * 1.25,
+        baseRadius: 0.8 + Math.random() * 1.25,
+        pulsePhase: Math.random() * Math.PI * 2
       }
     }
 
@@ -66,13 +68,19 @@
       const compact = width <= 768
       const linkDistance = compact ? 112 : 148
       const maxLinks = compact ? 2 : 3
+      const mouseInfluenceRadius = 200
 
       ctx.clearRect(0, 0, width, height)
-      ctx.lineWidth = 0.7
 
+      // Draw connections
       for (let i = 0; i < nodes.length; i++) {
         const node = nodes[i]
         let links = 0
+
+        // Calculate distance to mouse for this node
+        const mouseDistNode = pointer.active && !compact
+          ? Math.sqrt(Math.pow(pointer.x - node.x, 2) + Math.pow(pointer.y - node.y, 2))
+          : Infinity
 
         for (let j = i + 1; j < nodes.length; j++) {
           if (links >= maxLinks) break
@@ -83,7 +91,26 @@
 
           if (distance < linkDistance) {
             const opacity = (1 - distance / linkDistance) * (compact ? 0.8 : 1)
-            ctx.strokeStyle = colors.line.replace(/\.\d+\)/, (0.04 + opacity * 0.13).toFixed(3) + ')')
+
+            // Calculate distance from line midpoint to mouse
+            const midX = (node.x + other.x) / 2
+            const midY = (node.y + other.y) / 2
+            const mouseDistLine = pointer.active && !compact
+              ? Math.sqrt(Math.pow(pointer.x - midX, 2) + Math.pow(pointer.y - midY, 2))
+              : Infinity
+
+            // Subtle enhancement for lines near mouse
+            let lineWidth = 0.7
+            let lineOpacity = 0.04 + opacity * 0.13
+
+            if (mouseDistLine < mouseInfluenceRadius) {
+              const influence = 1 - mouseDistLine / mouseInfluenceRadius
+              lineWidth += influence * 0.5
+              lineOpacity += influence * 0.08
+            }
+
+            ctx.lineWidth = lineWidth
+            ctx.strokeStyle = colors.line.replace(/\.\d+\)/, Math.min(lineOpacity, 0.4).toFixed(3) + ')')
             ctx.beginPath()
             ctx.moveTo(node.x, node.y)
             ctx.lineTo(other.x, other.y)
@@ -93,12 +120,34 @@
         }
       }
 
+      // Draw particles
       for (const node of nodes) {
+        // Calculate mouse influence
+        const mouseDistance = pointer.active && !compact
+          ? Math.sqrt(Math.pow(pointer.x - node.x, 2) + Math.pow(pointer.y - node.y, 2))
+          : Infinity
+
+        let particleRadius = node.radius
+        let particleOpacity = 1
+        let glowIntensity = 7
+
+        // Subtle enhancement for particles near mouse
+        if (mouseDistance < mouseInfluenceRadius) {
+          const influence = 1 - mouseDistance / mouseInfluenceRadius
+          particleRadius += influence * 0.8
+          particleOpacity = 1 + influence * 0.2
+          glowIntensity = 7 + influence * 4
+        }
+
         ctx.beginPath()
-        ctx.fillStyle = colors.point
-        ctx.shadowBlur = 7
+
+        // Parse and modify point color opacity
+        const pointColor = colors.point.replace(/\.\d+\)/, (parseFloat(colors.point.match(/\.\d+/)[0]) * particleOpacity).toFixed(2) + ')')
+        ctx.fillStyle = pointColor
+
+        ctx.shadowBlur = glowIntensity
         ctx.shadowColor = colors.glow
-        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2)
+        ctx.arc(node.x, node.y, particleRadius, 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.shadowBlur = 0
@@ -108,17 +157,31 @@
       const delta = Math.min((time - lastTime) || 16, 40)
       lastTime = time
       const speed = delta / 16
-      const attractionRadius = 170
+      const attractionRadius = 160
+      const repulsionRadius = 40
 
       for (const node of nodes) {
+        // Add very subtle pulsing effect to particle size
+        node.pulsePhase += 0.015 * speed
+        node.radius = node.baseRadius + Math.sin(node.pulsePhase) * 0.15
+
         if (pointer.active && !compactViewport()) {
           const dx = pointer.x - node.x
           const dy = pointer.y - node.y
           const distance = Math.sqrt(dx * dx + dy * dy)
-          if (distance < attractionRadius && distance > 1) {
-            const force = (1 - distance / attractionRadius) * 0.018
+
+          // Gentler attraction effect
+          if (distance < attractionRadius && distance > repulsionRadius) {
+            const force = (1 - distance / attractionRadius) * 0.012
             node.vx += dx * force * speed
             node.vy += dy * force * speed
+          }
+
+          // Very subtle repulsion when very close
+          if (distance < repulsionRadius && distance > 1) {
+            const repelForce = (1 - distance / repulsionRadius) * 0.015
+            node.vx -= dx * repelForce * speed
+            node.vy -= dy * repelForce * speed
           }
         }
 
